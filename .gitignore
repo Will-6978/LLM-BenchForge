@@ -31,3 +31,46 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Node.js / npm ###
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+yarn.lock
+dist/
+
+### Frontend builds ###
+frontend/llmsdemo/dist/
+frontend/llmsdemo/.nuxt/
+
+### Environment variables ###
+.env
+.env.local
+.env.*.local
+
+### OS ###
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+### Logs ###
+*.log
+logs/
+
+### Test Coverage ###
+coverage/
+.coverage
+*.lcov
+
+### IDE specific ###
+.classpath
+.project
+.settings/
+.springBeans
+.sts4-cache/
