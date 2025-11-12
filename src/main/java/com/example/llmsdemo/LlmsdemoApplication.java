@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class QuestionGeneratorApplication {
+public class LlmsdemoApplication {
     public static void main(String[] args) {
-        SpringApplication.run(QuestionGeneratorApplication.class, args);
+        SpringApplication.run(LlmsdemoApplication.class, args);
     }
 }

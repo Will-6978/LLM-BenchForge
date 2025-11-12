@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>🧠 智能出题系统 - Java版</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 40px; line-height: 1.6; }
+        input[type="text"], select, input[type="number"] {
+            padding: 8px; width: 300px; margin: 5px 0;
+        }
+        button {
+            background: #007bff; color: white; padding: 10px 20px; border: none; cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #0056b3; }
+        pre {
+            background: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+<h1>🧠 智能试题生成系统（Java + Spring Boot）</h1>
+
+<form method="post" action="/generate">
+    <div>
+        <label>📚 主题：</label><br>
+        <input type="text" name="topic" value="Python 列表操作" required>
+    </div>
+
+    <div>
+        <label>📝 题型：</label><br>
+        <select name="type">
+            <option value="multiple_choice">选择题</option>
+            <option value="true_false">判断题</option>
+            <option value="fill_in_blank">填空题</option>
+        </select>
+    </div>
+
+    <div>
+        <label>🔢 数量：</label><br>
+        <input type="number" name="num" value="5" min="1" max="10">
+    </div>
+
+    <button type="submit">🚀 生成题目</button>
+</form>
+
+<div th:if="${result}">
+    <h2>🎯 生成结果：</h2>
+    <pre th:text="${result}"></pre>
+</div>
+
+<footer>
+    <hr>
+    <small>Powered by DeepSeek API | Java 17 + Spring Boot 3</small>
+</footer>
+</body>
+</html>
