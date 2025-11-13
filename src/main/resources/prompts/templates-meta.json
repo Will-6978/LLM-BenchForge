@@ -1,0 +1,48 @@
+[
+  {
+    "key": "LOGIC_TRAP",
+    "displayName": "逻辑陷阱",
+    "description": "围绕指定主题生成挖掘逻辑谬误的提问，用于检测模型识别逻辑错误的能力。",
+    "parameters": [
+      {
+        "name": "topic",
+        "label": "主题",
+        "required": true,
+        "placeholder": "例如：形式逻辑、法律论证",
+        "defaultValue": null
+      }
+    ],
+    "promptFile": "LOGIC_TRAP.txt"
+  },
+  {
+    "key": "FACTUAL_TRAP",
+    "displayName": "事实陷阱",
+    "description": "基于真实世界知识点生成迷惑性问题，用于检测模型的事实核查能力。",
+    "parameters": [
+      {
+        "name": "topic",
+        "label": "知识点",
+        "required": true,
+        "placeholder": "例如：美国历史、量子力学",
+        "defaultValue": null
+      }
+    ],
+    "promptFile": "FACTUAL_TRAP.txt"
+  },
+  {
+    "key": "RAG_PROBE",
+    "displayName": "RAG 探针",
+    "description": "带上下文的检索增强生成任务，评估模型利用外部知识的能力。",
+    "parameters": [
+      {
+        "name": "context",
+        "label": "上下文",
+        "required": false,
+        "placeholder": "自动注入上传文件内容",
+        "defaultValue": ""
+      }
+    ],
+    "promptFile": "RAG_PROBE.txt"
+  }
+]
+
