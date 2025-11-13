@@ -3,33 +3,77 @@ import api from '../services/api'
 
 export const useBenchmarkStore = defineStore('benchmark', {
   state: () => ({
-    generatedQuestions: [], // QuestionDTO 列表
+    generatedQuestions: [],
     isLoading: false,
     errorMessage: null,
-
-    // (关键) "高级选项"的数据来源
-    availableTemplates: [ 
-      { key: "LOGIC_TRAP", name: "逻辑陷阱", params: ["topic"] },
-      { key: "FACTUAL_TRAP", name: "事实陷阱", params: ["topic"] },
-      { key: "RAG_PROBE", name: "RAG探针", params: [] } 
-      // TODO: 应该从后端 /api/meta/templates 接口获取
-    ]
+    availableTemplates: [],
+    templatesLoading: false,
+    templatesLoaded: false,
+    ragFile: null,
+    ragFileName: '',
   }),
+  getters: {
+    hasRagFile(state) {
+      return !!state.ragFile
+    },
+  },
   actions: {
-    async generate(request) {
-      this.isLoading = true;
-      this.errorMessage = null;
-      this.generatedQuestions = [];
+    async fetchTemplates(force = false) {
+      if (this.templatesLoading || (this.templatesLoaded && !force)) {
+        return
+      }
+      this.templatesLoading = true
+      this.errorMessage = null
       try {
-        const response = await api.generateText(request);
-        // response is axios response; data contains the generated list
-        this.generatedQuestions = response.data;
+        const { data } = await api.fetchTemplates()
+        this.availableTemplates = Array.isArray(data) ? data : []
+        this.templatesLoaded = true
       } catch (error) {
-        this.errorMessage = '生成失败：' + (error.message || String(error));
+        this.errorMessage =
+          '获取模板列表失败：' + (error.response?.data?.message || error.message || String(error))
       } finally {
-        this.isLoading = false;
+        this.templatesLoading = false
       }
     },
-    // TODO: 添加 RAG 生成的 action
+
+    setRagFile(file) {
+      this.ragFile = file
+      this.ragFileName = file ? file.name : ''
+    },
+
+    clearRagFile() {
+      this.setRagFile(null)
+    },
+
+    async generate(request) {
+      this.isLoading = true
+      this.errorMessage = null
+      this.generatedQuestions = []
+      try {
+        const payload = {
+          ...request,
+          parameters: { ...(request.parameters || {}) },
+        }
+        let response
+        if (payload.promptTemplateKey === 'RAG_PROBE') {
+          if (!this.ragFile) {
+            throw new Error('请先上传用于 RAG 的上下文文件')
+          }
+          response = await api.generateWithFile(this.ragFile, payload)
+        } else {
+          response = await api.generateText(payload)
+        }
+        this.generatedQuestions = response.data || []
+      } catch (error) {
+        const message =
+          error.response?.data?.message ||
+          error.response?.data?.error ||
+          error.message ||
+          String(error)
+        this.errorMessage = `生成失败：${message}`
+      } finally {
+        this.isLoading = false
+      }
+    },
   },
 })

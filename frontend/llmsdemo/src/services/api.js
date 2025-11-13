@@ -1,20 +1,33 @@
 import axios from 'axios'
 
 const apiClient = axios.create({
-  baseURL: 'http://localhost:8080/api', // 你的 Spring Boot 地址
+  baseURL: 'http://localhost:8080/api',
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
 export default {
-  // 对应后端的 GenerationRequest
+  fetchTemplates() {
+    return apiClient.get('/meta/templates')
+  },
+
   generateText(request) {
     return apiClient.post('/generate/text', request)
   },
 
-  // TODO: 实现 RAG 文件上传 (需要用 FormData)
-  generateFile(file, request) {
-    // ...
-  }
+  generateWithFile(file, request) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append(
+      'payload',
+      new Blob([JSON.stringify(request)], { type: 'application/json' })
+    )
+
+    return apiClient.post('/generate/file', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+  },
 }

@@ -2,7 +2,6 @@
   <div class="forge-view">
     <div class="left">
       <ControlPanel />
-      <FileUploader />
       <ExportButton />
     </div>
     <div class="right">
@@ -15,7 +14,6 @@
 import ControlPanel from '../components/ControlPanel.vue'
 import QuestionList from '../components/QuestionList.vue'
 import ExportButton from '../components/ExportButton.vue'
-import FileUploader from '../components/FileUploader.vue'
 </script>
 
 <style scoped>
