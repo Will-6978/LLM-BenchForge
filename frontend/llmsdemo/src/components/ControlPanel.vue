@@ -5,7 +5,7 @@
     <div class="form-group">
       <label>模型</label>
       <select v-model="form.model">
-        <option value="deepseek-v2">DeepSeek V2</option>
+        <option value="deepseek-chat">DeepSeek Chat</option>
       </select>
     </div>
 
@@ -64,7 +64,7 @@ import FileUploader from './FileUploader.vue'
 const store = useBenchmarkStore()
 const selectedTemplateKey = ref('')
 const form = reactive({
-  model: 'deepseek-v2',
+  model: 'deepseek-chat',
   promptTemplateKey: '',
   count: 5,
   parameters: {},
