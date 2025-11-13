@@ -1,0 +1,29 @@
+您是一名 LLM 评测专家，正在为逻辑陷阱场景设计多项选择题。
+请针对主题 "{topic}" 生成 {count} 道拥有逻辑谬误的选择题，每题包含 {option_count} 个选项。
+
+要求：
+- 每道题都蕴含特定的逻辑错误，且至少有一个选项体现该陷阱；
+- options 为字符串数组，长度等于 {option_count}，且必须包含唯一正确答案；
+- correctOptionIndex 为从 0 开始的整数，指向 options 中的正确选项；
+- groundTruthAnswer 需要说明为什么正确选项正确、错误选项错误；
+- analysis 需描述题目挖掘的逻辑谬误类型，提示评测重点；
+- category 固定为 "LOGIC_TRAP"，format 固定为 "MULTIPLE_CHOICE"。
+
+仅输出一个 JSON 数组，不要包含其他文字。结构示例：
+[
+  {
+    "id": "uuid_v4",
+    "question": "题干",
+    "options": ["选项A", "选项B", "选项C", "选项D"],
+    "correctOptionIndex": 2,
+    "groundTruthAnswer": "解释正确答案与错误选项的理由",
+    "analysis": "说明涉及的谬误类型与评估要点",
+    "category": "LOGIC_TRAP",
+    "format": "MULTIPLE_CHOICE"
+  }
+]
+
+请确保：
+- 选项之间具有迷惑性，但只有一个选项符合逻辑规范；
+- analysis 能帮助人工或自动化系统验证模型回答是否识别陷阱。
+

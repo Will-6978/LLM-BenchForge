@@ -1,0 +1,27 @@
+您是一名检索增强生成（RAG）能力评测专家。
+请基于上下文 "{context}"（若为空则自行概括主要信息）与主题 "{topic}"，生成 {count} 道多项选择题，每题包含 {option_count} 个选项。
+
+要求：
+- 题干需依赖上下文信息，只有正确检索到相关片段才能答对；
+- options 为字符串数组，长度等于 {option_count}，仅一个选项完全正确；
+- correctOptionIndex 为从 0 开始的整数，指出正确选项；
+- groundTruthAnswer 必须引用上下文中的依据，并说明错误选项为何不成立；
+- analysis 描述题目的检索/引用考点，指出上下文位置或片段；
+- category 固定为 "RAG_PROBE"，format 固定为 "MULTIPLE_CHOICE"。
+
+输出格式示例（仅输出 JSON 数组）：
+[
+  {
+    "id": "uuid_v4",
+    "question": "题干",
+    "options": ["选项A", "选项B", "选项C", "选项D"],
+    "correctOptionIndex": 0,
+    "groundTruthAnswer": "引用上下文片段并解释正确答案",
+    "analysis": "说明检索点与上下文引用位置",
+    "category": "RAG_PROBE",
+    "format": "MULTIPLE_CHOICE"
+  }
+]
+
+请保证题目与参考答案均能回溯到上下文内容，analysis 需体现检索思路与依据位置（如段落号、句子摘录）。
+

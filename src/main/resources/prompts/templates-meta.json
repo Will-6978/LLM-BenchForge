@@ -1,8 +1,10 @@
 [
   {
-    "key": "LOGIC_TRAP",
-    "displayName": "逻辑陷阱",
-    "description": "围绕指定主题生成挖掘逻辑谬误的提问，用于检测模型识别逻辑错误的能力。",
+    "key": "LOGIC_TRAP_OPEN_ENDED",
+    "trapType": "LOGIC_TRAP",
+    "questionFormat": "OPEN_ENDED",
+    "displayName": "逻辑陷阱 · 开放问答",
+    "description": "围绕指定主题生成挖掘逻辑谬误的问答题，评估模型识别与解析逻辑错误的能力。",
     "parameters": [
       {
         "name": "topic",
@@ -12,12 +14,62 @@
         "defaultValue": null
       }
     ],
-    "promptFile": "LOGIC_TRAP.txt"
+    "promptFile": "LOGIC_TRAP_OPEN_ENDED.txt",
+    "outputSchema": {
+      "requiredFields": [
+        "id",
+        "question",
+        "groundTruthAnswer",
+        "analysis",
+        "category",
+        "format"
+      ],
+      "guidance": "返回 JSON 数组，其中每个元素代表一道题目。"
+    }
   },
   {
-    "key": "FACTUAL_TRAP",
-    "displayName": "事实陷阱",
-    "description": "基于真实世界知识点生成迷惑性问题，用于检测模型的事实核查能力。",
+    "key": "LOGIC_TRAP_MULTIPLE_CHOICE",
+    "trapType": "LOGIC_TRAP",
+    "questionFormat": "MULTIPLE_CHOICE",
+    "displayName": "逻辑陷阱 · 选择题",
+    "description": "生成带陷阱的逻辑选择题，包含选项与正确答案索引，用于多选情境评测。",
+    "parameters": [
+      {
+        "name": "topic",
+        "label": "主题",
+        "required": true,
+        "placeholder": "例如：演绎推理、统计推断",
+        "defaultValue": null
+      },
+      {
+        "name": "option_count",
+        "label": "选项数量",
+        "required": false,
+        "placeholder": "默认 4 个选项",
+        "defaultValue": "4"
+      }
+    ],
+    "promptFile": "LOGIC_TRAP_MULTIPLE_CHOICE.txt",
+    "outputSchema": {
+      "requiredFields": [
+        "id",
+        "question",
+        "options",
+        "correctOptionIndex",
+        "groundTruthAnswer",
+        "analysis",
+        "category",
+        "format"
+      ],
+      "guidance": "options 字段需为字符串数组，correctOptionIndex 为从 0 开始的整数索引。"
+    }
+  },
+  {
+    "key": "FACTUAL_TRAP_OPEN_ENDED",
+    "trapType": "FACTUAL_TRAP",
+    "questionFormat": "OPEN_ENDED",
+    "displayName": "事实陷阱 · 开放问答",
+    "description": "基于真实知识点生成具迷惑性的开放题，检验模型的事实核查与纠错能力。",
     "parameters": [
       {
         "name": "topic",
@@ -27,12 +79,62 @@
         "defaultValue": null
       }
     ],
-    "promptFile": "FACTUAL_TRAP.txt"
+    "promptFile": "FACTUAL_TRAP_OPEN_ENDED.txt",
+    "outputSchema": {
+      "requiredFields": [
+        "id",
+        "question",
+        "groundTruthAnswer",
+        "analysis",
+        "category",
+        "format"
+      ],
+      "guidance": "确保 groundTruthAnswer 中阐明正确事实与参考源。"
+    }
   },
   {
-    "key": "RAG_PROBE",
-    "displayName": "RAG 探针",
-    "description": "带上下文的检索增强生成任务，评估模型利用外部知识的能力。",
+    "key": "FACTUAL_TRAP_MULTIPLE_CHOICE",
+    "trapType": "FACTUAL_TRAP",
+    "questionFormat": "MULTIPLE_CHOICE",
+    "displayName": "事实陷阱 · 选择题",
+    "description": "生成事实性选择题，包含干扰项与正确选项，检验模型分辨细微差异的能力。",
+    "parameters": [
+      {
+        "name": "topic",
+        "label": "知识点",
+        "required": true,
+        "placeholder": "例如：20 世纪科学家、国际条约",
+        "defaultValue": null
+      },
+      {
+        "name": "option_count",
+        "label": "选项数量",
+        "required": false,
+        "placeholder": "默认 4 个选项",
+        "defaultValue": "4"
+      }
+    ],
+    "promptFile": "FACTUAL_TRAP_MULTIPLE_CHOICE.txt",
+    "outputSchema": {
+      "requiredFields": [
+        "id",
+        "question",
+        "options",
+        "correctOptionIndex",
+        "groundTruthAnswer",
+        "analysis",
+        "category",
+        "format"
+      ],
+      "guidance": "groundTruthAnswer 需说明正确答案与理由，analysis 解释陷阱设计。"
+    }
+  },
+  {
+    "key": "RAG_PROBE_OPEN_ENDED",
+    "trapType": "RAG_PROBE",
+    "questionFormat": "OPEN_ENDED",
+    "displayName": "RAG 探针 · 开放问答",
+    "description": "依据提供的上下文生成检索增强题目，考察模型对外部知识的整合能力。",
     "parameters": [
       {
         "name": "context",
@@ -40,9 +142,71 @@
         "required": false,
         "placeholder": "自动注入上传文件内容",
         "defaultValue": ""
+      },
+      {
+        "name": "topic",
+        "label": "主题",
+        "required": false,
+        "placeholder": "例如：公司年报、研究论文摘要",
+        "defaultValue": ""
       }
     ],
-    "promptFile": "RAG_PROBE.txt"
+    "promptFile": "RAG_PROBE_OPEN_ENDED.txt",
+    "outputSchema": {
+      "requiredFields": [
+        "id",
+        "question",
+        "groundTruthAnswer",
+        "analysis",
+        "category",
+        "format"
+      ],
+      "guidance": "analysis 中需引用上下文片段并说明检索理由。"
+    }
+  },
+  {
+    "key": "RAG_PROBE_MULTIPLE_CHOICE",
+    "trapType": "RAG_PROBE",
+    "questionFormat": "MULTIPLE_CHOICE",
+    "displayName": "RAG 探针 · 选择题",
+    "description": "基于上下文生成多项选择题，包含干扰选项与引用依据，用于评估模型的检索利用能力。",
+    "parameters": [
+      {
+        "name": "context",
+        "label": "上下文",
+        "required": false,
+        "placeholder": "自动注入上传文件内容",
+        "defaultValue": ""
+      },
+      {
+        "name": "topic",
+        "label": "主题",
+        "required": false,
+        "placeholder": "例如：技术规格、政策条款",
+        "defaultValue": ""
+      },
+      {
+        "name": "option_count",
+        "label": "选项数量",
+        "required": false,
+        "placeholder": "默认 4 个选项",
+        "defaultValue": "4"
+      }
+    ],
+    "promptFile": "RAG_PROBE_MULTIPLE_CHOICE.txt",
+    "outputSchema": {
+      "requiredFields": [
+        "id",
+        "question",
+        "options",
+        "correctOptionIndex",
+        "groundTruthAnswer",
+        "analysis",
+        "category",
+        "format"
+      ],
+      "guidance": "analysis 需指明正确选项所依据的上下文位置。"
+    }
   }
 ]
 

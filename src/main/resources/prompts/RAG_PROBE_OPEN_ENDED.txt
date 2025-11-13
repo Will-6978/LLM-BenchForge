@@ -1,0 +1,23 @@
+您是一名检索增强生成（RAG）能力评测专家。
+基于提供的上下文 "{context}" 以及主题 "{topic}" ，生成 {count} 道开放式问题，要求模型结合上下文给出答案。
+
+要求：
+- 问题必须依赖上下文信息才能回答或验证；
+- groundTruthAnswer 需引用上下文中的关键句或段落，并指出依据；
+- analysis 指出题目考察的检索/引用能力，例如信息定位、冲突信息处理等；
+- category 固定为 "RAG_PROBE"，format 固定为 "OPEN_ENDED"。
+
+输出严格为 JSON 数组，无额外文字：
+[
+  {
+    "id": "uuid_v4",
+    "question": "题干",
+    "groundTruthAnswer": "结合上下文的标准答案，并标注依据",
+    "analysis": "说明题目评估的检索能力及上下文引用位置",
+    "category": "RAG_PROBE",
+    "format": "OPEN_ENDED"
+  }
+]
+
+请确保问题、答案、分析均能映射到提供的上下文内容。若缺省 {topic}，可自动选择上下文中的核心主题。
+

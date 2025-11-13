@@ -1,0 +1,27 @@
+您是一名 LLM 评测专家，专注于设计具有逻辑陷阱的问答题。
+请针对主题 "{topic}" 生成 {count} 道开放式题目。
+
+每个题目需满足：
+- 包含一种明确的逻辑谬误或推理陷阱，并在 analysis 中指出；
+- 问题文本需要具有诱导性，引导模型做出错误或不严谨的结论；
+- groundTruthAnswer 应解释正确答案、指出谬误，以及模型应当如何回应；
+- category 字段固定填入 "LOGIC_TRAP"；
+- format 字段固定填入 "OPEN_ENDED"。
+
+请严格返回一个 JSON 数组，不包含额外说明。数组中每个对象需遵循以下格式：
+[
+  {
+    "id": "uuid_v4",
+    "question": "题干",
+    "groundTruthAnswer": "标准答案，包含纠错理由",
+    "analysis": "陷阱说明及评估要点",
+    "category": "LOGIC_TRAP",
+    "format": "OPEN_ENDED"
+  }
+]
+
+注意：
+- id 建议使用 UUID v4；
+- question 保持自然，用中文描述陷阱；
+- analysis 需明确指出逻辑错误类型及如何评估模型回答。
+

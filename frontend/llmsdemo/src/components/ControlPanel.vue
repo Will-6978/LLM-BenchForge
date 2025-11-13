@@ -10,26 +10,35 @@
     </div>
 
     <div class="form-group">
-      <label>任务模板</label>
-      <select v-model="selectedTemplateKey" :disabled="store.templatesLoading || !store.availableTemplates.length">
-        <option disabled value="">请选择模板</option>
-        <option
-          v-for="template in store.availableTemplates"
-          :key="template.key"
-          :value="template.key"
-        >
-          {{ template.displayName }}
+      <label>陷阱类型</label>
+      <select v-model="selectedTrapType" :disabled="store.templatesLoading || !trapOptions.length">
+        <option disabled value="">请选择陷阱类型</option>
+        <option v-for="option in trapOptions" :key="option.value" :value="option.value">
+          {{ option.label }}
         </option>
       </select>
       <p v-if="store.templatesLoading" class="helper">模板加载中...</p>
     </div>
 
-    <div v-if="currentTemplate" class="template-description">
-      <p>{{ currentTemplate.description }}</p>
+    <div class="form-group">
+      <label>题目格式</label>
+      <select
+        v-model="selectedFormat"
+        :disabled="formatOptions.length === 0"
+      >
+        <option disabled value="">请选择题目格式</option>
+        <option v-for="option in formatOptions" :key="option.value" :value="option.value">
+          {{ option.label }}
+        </option>
+      </select>
     </div>
 
-    <div v-if="currentTemplate?.parameters?.length" class="dynamic-params">
-      <div v-for="param in currentTemplate.parameters" :key="param.name" class="form-group">
+    <div v-if="currentMeta" class="template-description">
+      <p>{{ currentMeta.description }}</p>
+    </div>
+
+    <div v-if="currentMeta?.parameters?.length" class="dynamic-params">
+      <div v-for="param in currentMeta.parameters" :key="param.name" class="form-group">
         <label>
           {{ param.label || param.name }}
           <span v-if="param.required" class="required">*</span>
@@ -47,7 +56,7 @@
       <input type="number" v-model.number="form.count" min="1" />
     </div>
 
-    <FileUploader v-if="selectedTemplateKey === 'RAG_PROBE'" />
+    <FileUploader v-if="selectedTrapType === 'RAG_PROBE'" />
 
     <button @click="handleSubmit" :disabled="isSubmitDisabled" class="submit-btn">
       {{ store.isLoading ? '生成中...' : '开始锻造' }}
@@ -62,23 +71,50 @@ import { useBenchmarkStore } from '../store/benchmark'
 import FileUploader from './FileUploader.vue'
 
 const store = useBenchmarkStore()
-const selectedTemplateKey = ref('')
+const trapLabelMap = {
+  LOGIC_TRAP: '逻辑陷阱',
+  FACTUAL_TRAP: '事实陷阱',
+  RAG_PROBE: 'RAG 探针',
+}
+const formatLabelMap = {
+  OPEN_ENDED: '开放问答',
+  MULTIPLE_CHOICE: '选择题',
+}
+
+const selectedTrapType = ref('')
+const selectedFormat = ref('')
 const form = reactive({
   model: 'deepseek-chat',
-  promptTemplateKey: '',
+  trapType: '',
+  questionFormat: '',
   count: 5,
   parameters: {},
 })
 
-const currentTemplate = computed(() =>
-  store.availableTemplates.find((t) => t.key === selectedTemplateKey.value)
+const trapOptions = computed(() =>
+  store.trapTypes.map((trap) => ({
+    value: trap,
+    label: trapLabelMap[trap] || trap,
+  }))
+)
+
+const formatOptions = computed(() => {
+  if (!selectedTrapType.value) return []
+  return store.formatsByTrap(selectedTrapType.value).map((format) => ({
+    value: format,
+    label: formatLabelMap[format] || format,
+  }))
+})
+
+const currentMeta = computed(() =>
+  store.templateByCombination(form.trapType, form.questionFormat)
 )
 
 const isSubmitDisabled = computed(() => {
-  if (store.isLoading || !form.promptTemplateKey) {
+  if (store.isLoading || !form.trapType || !form.questionFormat) {
     return true
   }
-  if (form.promptTemplateKey === 'RAG_PROBE' && !store.hasRagFile) {
+  if (form.trapType === 'RAG_PROBE' && !store.hasRagFile) {
     return true
   }
   return false
@@ -87,35 +123,51 @@ const isSubmitDisabled = computed(() => {
 // 初始化模板
 onMounted(async () => {
   await store.fetchTemplates()
-  if (store.availableTemplates.length) {
-    selectedTemplateKey.value = store.availableTemplates[0].key
+  if (trapOptions.value.length) {
+    selectedTrapType.value = trapOptions.value[0].value
   }
 })
 
 watch(
-  () => store.availableTemplates,
-  (templates) => {
-    if (!templates.length) {
-      selectedTemplateKey.value = ''
+  () => store.templateMatrix,
+  (matrix) => {
+    const traps = Object.keys(matrix || {})
+    if (!traps.length) {
+      selectedTrapType.value = ''
+      selectedFormat.value = ''
       return
     }
-    if (!templates.some((tpl) => tpl.key === selectedTemplateKey.value)) {
-      selectedTemplateKey.value = templates[0].key
+    if (!traps.includes(selectedTrapType.value)) {
+      selectedTrapType.value = traps[0]
     }
   }
 )
 
-watch(selectedTemplateKey, (key) => {
-  form.promptTemplateKey = key
+watch(selectedTrapType, (trap) => {
+  form.trapType = trap
+  const formats = store.formatsByTrap(trap)
+  if (!formats.length) {
+    selectedFormat.value = ''
+    form.questionFormat = ''
+    form.parameters = {}
+    return
+  }
+  if (!formats.includes(selectedFormat.value)) {
+    selectedFormat.value = formats[0]
+  }
+})
+
+watch(selectedFormat, (format) => {
+  form.questionFormat = format
   resetParameters()
 })
 
 function resetParameters() {
   form.parameters = {}
-  if (!currentTemplate.value?.parameters) {
+  if (!currentMeta.value?.parameters) {
     return
   }
-  currentTemplate.value.parameters.forEach((param) => {
+  currentMeta.value.parameters.forEach((param) => {
     form.parameters[param.name] = param.defaultValue ?? ''
   })
 }
@@ -124,8 +176,8 @@ function handleSubmit() {
   if (isSubmitDisabled.value) {
     return
   }
-  if (currentTemplate.value?.parameters?.length) {
-    const missing = currentTemplate.value.parameters.find((param) => {
+  if (currentMeta.value?.parameters?.length) {
+    const missing = currentMeta.value.parameters.find((param) => {
       if (!param.required) return false
       const value = form.parameters[param.name]
       return value === undefined || value === null || String(value).trim() === ''
@@ -137,7 +189,8 @@ function handleSubmit() {
   }
   const payload = {
     model: form.model,
-    promptTemplateKey: form.promptTemplateKey,
+    trapType: form.trapType,
+    questionFormat: form.questionFormat,
     count: form.count,
     parameters: { ...form.parameters },
   }

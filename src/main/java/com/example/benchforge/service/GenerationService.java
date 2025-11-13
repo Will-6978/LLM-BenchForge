@@ -3,6 +3,7 @@ package com.example.benchforge.service;
 import com.example.benchforge.dto.GenerationRequest;
 import com.example.benchforge.dto.QuestionDTO;
 import com.example.benchforge.model.PromptTemplateMeta;
+import com.example.benchforge.model.PromptTemplateMeta.OutputSchema;
 import com.example.benchforge.util.FileUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -16,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,16 +44,27 @@ public class GenerationService {
 
     public List<QuestionDTO> generate(GenerationRequest request) throws JsonProcessingException {
         validateRequest(request);
-        Map<String, String> params = ensureParameters(request);
+
+        PromptTemplateMeta meta = resolveTemplateMeta(request);
+        Map<String, String> params = ensureParameters(request, meta);
+
+        // 注入 outputSchema 提示，帮助 LLM 输出规范 JSON
+        if (meta != null && meta.outputSchema() != null) {
+            OutputSchema schema = meta.outputSchema();
+            if (!CollectionUtils.isEmpty(schema.requiredFields())) {
+                params.putIfAbsent("required_fields", String.join(", ", schema.requiredFields()));
+            }
+            if (schema.guidance() != null && !schema.guidance().isBlank()) {
+                params.putIfAbsent("schema_guidance", schema.guidance());
+            }
+        }
 
         if (request.getContext() != null && !request.getContext().isBlank()) {
             params.putIfAbsent("context", request.getContext());
         }
 
         // 2. 获取最终提示词
-        String finalPrompt = promptService.getFilledPrompt(
-                request.getPromptTemplateKey(),
-                params);
+        String finalPrompt = promptService.getFilledPrompt(meta, params);
 
         // 3. 调用 LLM
         String rawJsonResponse = llmService.getCompletion(request.getModel(), finalPrompt);
@@ -62,7 +75,7 @@ public class GenerationService {
         // 4. 反序列化为 QuestionDTO 列表（提示词约束 LLM 返回此结构）
         List<QuestionDTO> questions = parseQuestions(rawJsonResponse);
 
-        enrichQuestions(questions, request);
+        enrichQuestions(questions, request, meta);
         return questions;
     }
 
@@ -80,20 +93,50 @@ public class GenerationService {
 
     private void validateRequest(GenerationRequest request) {
         Objects.requireNonNull(request, "GenerationRequest 不能为空");
-        PromptTemplateMeta meta = promptService.getTemplateMeta(request.getPromptTemplateKey());
+        if (isBlank(request.getPromptTemplateKey())
+                && (isBlank(request.getTrapType()) || isBlank(request.getQuestionFormat()))) {
+            throw new IllegalArgumentException("请提供 promptTemplateKey 或同时提供 trapType 与 questionFormat");
+        }
+    }
+
+    private PromptTemplateMeta resolveTemplateMeta(GenerationRequest request) {
+        PromptTemplateMeta meta = null;
+        if (!isBlank(request.getPromptTemplateKey())) {
+            meta = promptService.getTemplateMeta(request.getPromptTemplateKey());
+            if (meta == null) {
+                throw new IllegalArgumentException("未找到提示模板: " + request.getPromptTemplateKey());
+            }
+            if (isBlank(request.getTrapType())) {
+                request.setTrapType(meta.trapType());
+            }
+            if (isBlank(request.getQuestionFormat())) {
+                request.setQuestionFormat(meta.questionFormat());
+            }
+        } else {
+            meta = promptService.getTemplateMeta(request.getTrapType(), request.getQuestionFormat());
+            if (meta == null) {
+                throw new IllegalArgumentException("未找到陷阱类型 " + request.getTrapType()
+                        + " 与题目格式 " + request.getQuestionFormat() + " 的提示模板");
+            }
+            request.setPromptTemplateKey(meta.key());
+        }
+
+        // 校验必填参数
         if (meta != null && !CollectionUtils.isEmpty(meta.parameters())) {
             Map<String, String> params = request.getParameters();
             for (var parameter : meta.parameters()) {
                 if (parameter.required()) {
-                    if (params == null || params.getOrDefault(parameter.name(), "").isBlank()) {
-                        throw new IllegalArgumentException("缺少必填参数: " + parameter.name());
+                    if (params == null || isBlank(params.get(parameter.name()))) {
+                        throw new IllegalArgumentException("缺少必填参数: " + (parameter.label() != null ? parameter.label() : parameter.name()));
                     }
                 }
             }
         }
+
+        return meta;
     }
 
-    private Map<String, String> ensureParameters(GenerationRequest request) {
+    private Map<String, String> ensureParameters(GenerationRequest request, PromptTemplateMeta meta) {
         Map<String, String> parameters = request.getParameters();
         if (parameters == null) {
             parameters = new HashMap<>();
@@ -103,6 +146,15 @@ public class GenerationService {
             request.setParameters(parameters);
         }
         parameters.put("count", String.valueOf(request.getCount()));
+        parameters.putIfAbsent("trap_type", request.getTrapType());
+        parameters.putIfAbsent("question_format", request.getQuestionFormat());
+        if (meta != null && !CollectionUtils.isEmpty(meta.parameters())) {
+            for (var parameter : meta.parameters()) {
+                if (!parameters.containsKey(parameter.name()) && parameter.defaultValue() != null) {
+                    parameters.put(parameter.name(), parameter.defaultValue());
+                }
+            }
+        }
         return parameters;
     }
 
@@ -174,7 +226,7 @@ public class GenerationService {
         return trimmed;
     }
 
-    private void enrichQuestions(List<QuestionDTO> questions, GenerationRequest request) {
+    private void enrichQuestions(List<QuestionDTO> questions, GenerationRequest request, PromptTemplateMeta meta) {
         if (CollectionUtils.isEmpty(questions)) {
             throw new IllegalStateException("LLM 返回的题目列表为空");
         }
@@ -183,7 +235,22 @@ public class GenerationService {
                 q.setId(UUID.randomUUID().toString());
             }
             q.setModelUsed(request.getModel());
-            q.setCategory(request.getPromptTemplateKey());
+            q.setCategory(nonBlank(q.getCategory()) ? q.getCategory() : request.getTrapType());
+            q.setFormat(nonBlank(q.getFormat()) ? q.getFormat() : request.getQuestionFormat());
+            if (q.getExtra() != null && !(q.getExtra() instanceof LinkedHashMap)) {
+                q.setExtra(new LinkedHashMap<>(q.getExtra()));
+            }
+            if (meta != null && q.getExtra() != null && meta.trapType() != null) {
+                q.getExtra().putIfAbsent("trapType", meta.trapType());
+            }
         }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    private boolean nonBlank(String value) {
+        return value != null && !value.trim().isEmpty();
     }
 }

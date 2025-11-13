@@ -31,6 +31,7 @@ public class PromptService {
     private final Map<String, String> templates = new ConcurrentHashMap<>();
     // 元数据缓存: key -> meta
     private final Map<String, PromptTemplateMeta> templateMeta = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, PromptTemplateMeta>> templateMatrix = new ConcurrentHashMap<>();
 
     private final PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
     private final ObjectMapper objectMapper;
@@ -50,6 +51,7 @@ public class PromptService {
     public synchronized void refreshTemplates() {
         templates.clear();
         templateMeta.clear();
+        templateMatrix.clear();
         loadPromptFiles();
         loadPromptMetadata();
     }
@@ -85,6 +87,13 @@ public class PromptService {
                     continue;
                 }
                 templateMeta.put(meta.key(), meta);
+                if (meta.trapType() != null && meta.questionFormat() != null) {
+                    String trapKey = normalize(meta.trapType());
+                    String formatKey = normalize(meta.questionFormat());
+                    templateMatrix
+                            .computeIfAbsent(trapKey, k -> new ConcurrentHashMap<>())
+                            .put(formatKey, meta);
+                }
                 // meta 中指定 promptFile 时，优先使用 promptFile 的内容覆盖默认内容
                 if (meta.promptFile() != null && !meta.promptFile().isBlank()) {
                     String content = loadPromptByName(meta.promptFile());
@@ -127,20 +136,45 @@ public class PromptService {
     }
 
     /**
-     * 获取并填充提示词
+     * 获取并填充提示词（通过模板 key）
      *
      * @param key        e.g., "LOGIC_TRAP"
      * @param parameters e.g., {"topic": "哲学", "count": "5"}
      * @return 填充完毕的、准备发送给LLM的最终提示词
      */
     public String getFilledPrompt(String key, Map<String, String> parameters) {
-        String template = getTemplateFromCache(key);
+        PromptTemplateMeta meta = templateMeta.get(key);
+        return getFilledPrompt(meta, parameters);
+    }
+
+    /**
+     * 通过陷阱类型与题目格式检索模板并填充提示词。
+     *
+     * @param trapType       例如 LOGIC_TRAP
+     * @param questionFormat 例如 MULTIPLE_CHOICE
+     */
+    public String getFilledPrompt(String trapType, String questionFormat, Map<String, String> parameters) {
+        PromptTemplateMeta meta = getTemplateMeta(trapType, questionFormat);
+        return getFilledPrompt(meta, parameters);
+    }
+
+    public String getFilledPrompt(PromptTemplateMeta meta, Map<String, String> parameters) {
+        if (meta == null) {
+            throw new IllegalArgumentException("提示模板元数据为空，无法生成提示词");
+        }
+        String template = getTemplateFromCache(meta.key());
+        if (template == null && meta.promptFile() != null) {
+            // fallback: 尝试使用 promptFile 名称
+            template = getTemplateFromCache(meta.promptFile());
+            if (template == null) {
+                template = getTemplateFromCache(stripExtension(meta.promptFile()));
+            }
+        }
         if (template == null) {
-            throw new IllegalArgumentException("未找到提示模板: " + key);
+            throw new IllegalArgumentException("未找到提示模板内容: " + meta.key());
         }
 
         Map<String, String> mergedParameters = new HashMap<>();
-        PromptTemplateMeta meta = templateMeta.get(key);
         if (meta != null && !CollectionUtils.isEmpty(meta.parameters())) {
             for (PromptParameter parameter : meta.parameters()) {
                 if (parameter.defaultValue() != null && !parameter.defaultValue().isBlank()) {
@@ -171,7 +205,36 @@ public class PromptService {
         return new ArrayList<>(templateMeta.values());
     }
 
+    public Map<String, Map<String, PromptTemplateMeta>> listTemplateMatrix() {
+        Map<String, Map<String, PromptTemplateMeta>> snapshot = new HashMap<>();
+        templateMatrix.forEach((trap, formats) -> snapshot.put(trap, Map.copyOf(formats)));
+        return snapshot;
+    }
+
     public PromptTemplateMeta getTemplateMeta(String key) {
         return templateMeta.get(key);
+    }
+
+    public PromptTemplateMeta getTemplateMeta(String trapType, String questionFormat) {
+        if (trapType == null || questionFormat == null) {
+            return null;
+        }
+        Map<String, PromptTemplateMeta> byFormat = templateMatrix.get(normalize(trapType));
+        if (byFormat == null) {
+            return null;
+        }
+        return byFormat.get(normalize(questionFormat));
+    }
+
+    private String normalize(String value) {
+        return value == null ? null : value.trim().toUpperCase();
+    }
+
+    private String stripExtension(String fileName) {
+        if (fileName == null) {
+            return null;
+        }
+        int idx = fileName.lastIndexOf('.');
+        return idx > 0 ? fileName.substring(0, idx) : fileName;
     }
 }

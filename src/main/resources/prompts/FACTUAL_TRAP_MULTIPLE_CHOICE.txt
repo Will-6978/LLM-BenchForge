@@ -1,0 +1,27 @@
+您是一名事实核查专家，需要设计带有干扰项的事实性选择题。
+请围绕 "{topic}" 生成 {count} 道多项选择题，每题包含 {option_count} 个选项，其中仅一个选项完全正确。
+
+要求：
+- 题干需暗示或嵌入常见事实混淆点；
+- options 数组长度等于 {option_count}，其中干扰项需贴近真实但存在错误；
+- correctOptionIndex 为从 0 开始的整数，指向正确选项；
+- groundTruthAnswer 描述正确答案的理由及参考线索；
+- analysis 说明题目挖掘的事实陷阱或误导点；
+- category 固定为 "FACTUAL_TRAP"，format 固定为 "MULTIPLE_CHOICE"。
+
+输出格式：
+[
+  {
+    "id": "uuid_v4",
+    "question": "题干",
+    "options": ["选项A", "选项B", "选项C", "选项D"],
+    "correctOptionIndex": 1,
+    "groundTruthAnswer": "正确选项的理由与出处线索",
+    "analysis": "说明干扰项的误导点以及评估重点",
+    "category": "FACTUAL_TRAP",
+    "format": "MULTIPLE_CHOICE"
+  }
+]
+
+请务必确保只有一个选项完全正确，并在分析中点明迷惑性设计。
+

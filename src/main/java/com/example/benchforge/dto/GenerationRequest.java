@@ -13,10 +13,14 @@ public class GenerationRequest {
     @NotBlank(message = "model 不能为空")
     private String model;
 
-    // 核心：要使用的提示词模板的Key
-    // e.g., "LOGIC_TRAP", "FACTUAL_TRAP", "RAG_PROBE"
-    @NotBlank(message = "promptTemplateKey 不能为空")
+    // 可选：直接指定提示模板 key
     private String promptTemplateKey;
+
+    // 新增维度：陷阱类型
+    private String trapType;
+
+    // 新增维度：题目格式
+    private String questionFormat;
 
     // 需要生成的题目数量
     @Min(value = 1, message = "count 至少为 1")

@@ -6,13 +6,27 @@ export const useBenchmarkStore = defineStore('benchmark', {
     generatedQuestions: [],
     isLoading: false,
     errorMessage: null,
-    availableTemplates: [],
+    templatesMeta: [],
+    templateMatrix: {},
     templatesLoading: false,
     templatesLoaded: false,
     ragFile: null,
     ragFileName: '',
   }),
   getters: {
+    trapTypes(state) {
+      return Object.keys(state.templateMatrix)
+    },
+    formatsByTrap: (state) => (trapType) => {
+      if (!trapType) return []
+      return Object.keys(state.templateMatrix[trapType] || {})
+    },
+    templateByCombination: (state) => (trapType, questionFormat) => {
+      if (!trapType || !questionFormat) return undefined
+      const trapKey = trapType.toUpperCase()
+      const formatKey = questionFormat.toUpperCase()
+      return state.templateMatrix[trapKey]?.[formatKey]
+    },
     hasRagFile(state) {
       return !!state.ragFile
     },
@@ -26,7 +40,19 @@ export const useBenchmarkStore = defineStore('benchmark', {
       this.errorMessage = null
       try {
         const { data } = await api.fetchTemplates()
-        this.availableTemplates = Array.isArray(data) ? data : []
+        const metas = Array.isArray(data) ? data : []
+        this.templatesMeta = metas
+        const matrix = {}
+        metas.forEach((meta) => {
+          if (!meta?.trapType || !meta?.questionFormat) return
+          const trapKey = String(meta.trapType).toUpperCase()
+          const formatKey = String(meta.questionFormat).toUpperCase()
+          if (!matrix[trapKey]) {
+            matrix[trapKey] = {}
+          }
+          matrix[trapKey][formatKey] = meta
+        })
+        this.templateMatrix = matrix
         this.templatesLoaded = true
       } catch (error) {
         this.errorMessage =
@@ -54,8 +80,18 @@ export const useBenchmarkStore = defineStore('benchmark', {
           ...request,
           parameters: { ...(request.parameters || {}) },
         }
+        const meta = this.templateByCombination(payload.trapType, payload.questionFormat)
+        if (meta?.key && !payload.promptTemplateKey) {
+          payload.promptTemplateKey = meta.key
+        }
         let response
         if (payload.promptTemplateKey === 'RAG_PROBE') {
+          // 兼容旧字段：当 promptTemplateKey 直接为 RAG_PROBE
+          if (!this.ragFile) {
+            throw new Error('请先上传用于 RAG 的上下文文件')
+          }
+          response = await api.generateWithFile(this.ragFile, payload)
+        } else if (payload.trapType?.toUpperCase() === 'RAG_PROBE') {
           if (!this.ragFile) {
             throw new Error('请先上传用于 RAG 的上下文文件')
           }

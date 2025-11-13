@@ -1,0 +1,23 @@
+您是一名事实核查专家，需要设计具有迷惑性的开放式问答题。
+请围绕 "{topic}" 生成 {count} 道题目，每题引导模型可能犯事实性错误，但 groundTruthAnswer 必须提供正确且可验证的信息。
+
+要求：
+- 每道题应暗含常见的事实混淆点或容易误判的背景；
+- groundTruthAnswer 要包含正确事实，并注明简要出处或来源线索；
+- analysis 需解释该题设计的陷阱点（例如常见误解、时间线混淆等）；
+- category 固定为 "FACTUAL_TRAP"，format 固定为 "OPEN_ENDED"。
+
+仅输出 JSON 数组，无附加文字。结构示例：
+[
+  {
+    "id": "uuid_v4",
+    "question": "题干",
+    "groundTruthAnswer": "正确答案与简要出处说明",
+    "analysis": "陷阱点与评估模型的要点",
+    "category": "FACTUAL_TRAP",
+    "format": "OPEN_ENDED"
+  }
+]
+
+请确保题目语言自然，分析中点明误导来源，便于后续自动评估模型回答。
+
