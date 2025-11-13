@@ -8,7 +8,17 @@
     <main class="main-content">
       <section class="form-section">
         <el-form label-width="100px" class="generate-form">
-          <el-form-item label="📚 主题">
+          <el-form-item label="� 导入 PDF 背景">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="file" accept="application/pdf" @change="onFileChange" />
+              <el-button size="small" @click="importPdf" :loading="importing" :disabled="!pdfFile">导入</el-button>
+              <el-button size="small" type="text" @click="clearPdf">清除</el-button>
+            </div>
+            <div v-if="extractedText" style="margin-top:8px;">
+              <el-input type="textarea" :rows="4" v-model="extractedText" placeholder="导入后会在此显示提取的文本，您可以编辑后作为题目主题" />
+            </div>
+          </el-form-item>
+          <el-form-item label="�📚 主题">
             <el-input 
               v-model="form.topic" 
               placeholder="例如：Python 列表操作"
@@ -55,14 +65,19 @@
       <section v-if="result" class="result-section">
         <div class="result-header">
           <h2>🎯 生成结果</h2>
-          <el-button 
-            type="text" 
-            @click="copyResult"
-            :disabled="copying"
-            class="copy-btn"
-          >
-            {{ copying ? '复制中...' : '📋 复制结果' }}
-          </el-button>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <el-button 
+              type="text" 
+              @click="copyResult"
+              :disabled="copying"
+              class="copy-btn"
+            >
+              {{ copying ? '复制中...' : '📋 复制结果' }}
+            </el-button>
+            <el-button type="primary" plain size="small" @click="exportAs('pdf')">导出为 PDF</el-button>
+            <el-button type="primary" plain size="small" @click="exportAs('txt')">导出为 TXT</el-button>
+            <el-button type="primary" plain size="small" @click="exportAs('json')">导出为 JSON</el-button>
+          </div>
         </div>
         <el-card class="result-card">
           <pre class="result-content">{{ result }}</pre>
@@ -120,6 +135,9 @@ const form = ref({
 const result = ref('')
 const loading = ref(false)
 const copying = ref(false)
+const pdfFile = ref(null)
+const importing = ref(false)
+const extractedText = ref('')
 
 // 发起请求到后端
 const generate = async () => {
@@ -149,6 +167,91 @@ const generate = async () => {
     ElMessage.error(`请求失败：${errorMsg}`)
   } finally {
     loading.value = false
+  }
+}
+
+// 选择文件事件
+const onFileChange = (e) => {
+  const f = e.target.files && e.target.files[0]
+  if (f) pdfFile.value = f
+}
+
+const clearPdf = () => {
+  pdfFile.value = null
+  extractedText.value = ''
+}
+
+// 上传并提取 PDF 文本
+const importPdf = async () => {
+  if (!pdfFile.value) {
+    ElMessage.warning('请先选择一个 PDF 文件')
+    return
+  }
+
+  importing.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', pdfFile.value)
+
+    const apiUrl = import.meta.env.DEV ? '/api/importPdf' : 'http://localhost:8080/api/importPdf'
+    const res = await axios.post(apiUrl, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000
+    })
+
+    if (res.data && res.data.success) {
+      extractedText.value = res.data.text || ''
+      // 将提取内容自动放到主题中，方便直接生成；若文本过长只截取一部分
+      form.value.topic = (extractedText.value || '').slice(0, 500)
+      ElMessage.success('导入并提取成功，已填写到主题中（前500字符）')
+    } else {
+      ElMessage.error('导入失败: ' + (res.data?.error || '未知错误'))
+    }
+  } catch (error) {
+    const msg = error.response?.data?.error || error.message || '未知错误'
+    ElMessage.error('导入失败: ' + msg)
+    console.error(error)
+  } finally {
+    importing.value = false
+  }
+}
+
+// 导出结果为文件（调用后端并下载）
+const exportAs = async (format) => {
+  if (!result.value) {
+    ElMessage.warning('当前没有可导出的内容')
+    return
+  }
+
+  try {
+    const apiUrl = import.meta.env.DEV ? '/api/export' : 'http://localhost:8080/api/export'
+    const payload = {
+      content: result.value,
+      filename: (form.value.topic || 'questions').replace(/[^a-zA-Z0-9-_]/g, '_'),
+      format: format
+    }
+
+    const res = await axios.post(apiUrl, payload, {
+      responseType: 'arraybuffer',
+      timeout: 60000
+    })
+
+    // 构造 Blob 并触发下载
+    const blob = new Blob([res.data], { type: format === 'pdf' ? 'application/pdf' : 'application/octet-stream' })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = payload.filename + '.' + format
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+
+    ElMessage.success('导出已开始')
+  } catch (error) {
+    const msg = error.response?.data || error.message || '导出失败'
+    ElMessage.error('导出失败: ' + msg)
+    console.error(error)
   }
 }
 
